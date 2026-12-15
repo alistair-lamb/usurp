@@ -1,0 +1,35 @@
+title: ARP Cache Poisoning or Gateway Impersonation
+id: b3d9c7a2-6f41-4e8a-9c2d-1a7f5e0b4c31
+status: experimental
+description: >
+  Detects ARP cache poisoning / gateway impersonation reported by the companion
+  Zeek policy (ARPSpoof), which fires when an IP's claimed MAC address changes or
+  a configured gateway's MAC moves. This is the defensive half of the usurp
+  ARP-spoofing validation tool.
+references:
+  - https://github.com/alistair-lamb/usurp
+  - https://attack.mitre.org/techniques/T1557/002/
+author: Alistair Lamb
+date: 2026-12-15
+tags:
+  - attack.credential-access
+  - attack.collection
+  - attack.t1557.002
+logsource:
+  product: zeek
+  service: notice
+detection:
+  selection:
+    note:
+      - 'ARPSpoof::ARP_Cache_Poisoning'
+      - 'ARPSpoof::ARP_Gateway_Impersonation'
+  condition: selection
+fields:
+  - note
+  - msg
+  - sub
+falsepositives:
+  - Legitimate IP reassignment via DHCP lease churn or a NIC / hardware swap
+  - Gateway HA failover (VRRP / CARP / HSRP) moving a virtual IP between MACs
+  - A device and its out-of-band management interface sharing one IP
+level: high

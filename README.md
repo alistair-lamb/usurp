@@ -7,6 +7,10 @@ tells each one that the default gateway now lives at your MAC address — usurpi
 place on the segment. It is built for people testing whether their IDS/SIEM rules, switch
 features, or NDR sensors actually catch ARP spoofing — not for long-running stealth MITM.
 
+> **The other half — detection.** usurp ships with the detection for what it does. See
+> [`detections/`](detections/) for a Zeek policy and a Sigma rule that catch the poisoning, and
+> the full **attack → alert → proof** loop that uses `--verify` as ground truth.
+
 ```
 $ sudo ./usurp.sh -V -r
 [*] scanning 192.168.50.0/24 ...
@@ -170,6 +174,26 @@ the timeout window and classifies the ethernet destination:
 
 `BYPASS` and `LOST` are real failures worth chasing: a second poisoner on the segment, a static
 ARP entry, DHCP snooping with dynamic ARP inspection, or port security pinning the MAC.
+
+## Detecting it
+
+usurp exists to be caught, so it ships with the detection for what it does. The
+[`detections/`](detections/) directory is the other half of the loop:
+
+- **[`detections/zeek/arp-spoof.zeek`](detections/zeek/arp-spoof.zeek)** — a Zeek policy that
+  watches ARP and raises a notice when an IP's MAC changes, or when a configured gateway's MAC
+  moves (high confidence). usurp forges ARP replies that rebind the gateway IP to your MAC, so
+  the binding flip *is* the attack.
+- **[`detections/sigma/arp_cache_poisoning.yml`](detections/sigma/arp_cache_poisoning.yml)** —
+  a Sigma rule over Zeek's `notice.log` so it drops into a SIEM / detection-as-code pipeline,
+  ATT&CK-mapped to [T1557.002](https://attack.mitre.org/techniques/T1557/002/).
+
+The point of pairing them is **ground truth**: run the attack, watch the rule fire, and read the
+`--verify` verdicts to confirm the alert was a true positive rather than a guess. Because
+`--verify` tells you which hosts were actually poisoned (`PASS`) versus not (`BYPASS` / `LOST`),
+you can measure what the rule *missed* and — with the timing flags — how slow a sweep has to get
+before it stops firing. See [`detections/README.md`](detections/README.md) for the full
+attack → alert → proof walkthrough.
 
 ## Recipes
 
